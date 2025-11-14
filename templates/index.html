@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Background Remover - Segmentasi Gambar</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎨 Background Remover</h1>
+            <p class="subtitle">Hapus background dari gambar Anda dengan mudah</p>
+        </header>
+
+        <div class="upload-section">
+            <div class="upload-box" id="uploadBox">
+                <div class="upload-icon">📤</div>
+                <h3>Pilih atau Seret Gambar</h3>
+                <p>Format: PNG, JPG, JPEG, WEBP (Max: 16MB)</p>
+                <input type="file" id="fileInput" accept="image/*" hidden>
+                <button class="btn-primary" onclick="document.getElementById('fileInput').click()">
+                    Pilih File
+                </button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Memproses gambar...</p>
+        </div>
+
+        <div class="results-section" id="resultsSection" style="display: none;">
+            <div class="result-container">
+                <div class="image-box">
+                    <h3>Gambar Asli</h3>
+                    <img id="originalImage" src="" alt="Gambar Asli">
+                </div>
+                <div class="arrow">→</div>
+                <div class="image-box">
+                    <h3>Hasil (Background Dihapus)</h3>
+                    <img id="resultImage" src="" alt="Hasil">
+                </div>
+            </div>
+            <div class="action-buttons">
+                <button class="btn-secondary" onclick="processAnother()">Proses Gambar Lain</button>
+                <button class="btn-primary" id="downloadBtn" onclick="downloadResult()">Download Hasil</button>
+            </div>
+        </div>
+
+        <div class="error-message" id="errorMessage" style="display: none;"></div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const uploadBox = document.getElementById('uploadBox');
+        const loading = document.getElementById('loading');
+        const resultsSection = document.getElementById('resultsSection');
+        const errorMessage = document.getElementById('errorMessage');
+        let currentResultPath = '';
+
+        // Drag and drop functionality
+        uploadBox.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadBox.classList.add('drag-over');
+        });
+
+        uploadBox.addEventListener('dragleave', () => {
+            uploadBox.classList.remove('drag-over');
+        });
+
+        uploadBox.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadBox.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            // Validasi file
+            const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+            if (!allowedTypes.includes(file.type)) {
+                showError('Format file tidak didukung. Gunakan PNG, JPG, atau JPEG');
+                return;
+            }
+
+            if (file.size > 16 * 1024 * 1024) {
+                showError('Ukuran file terlalu besar. Maksimal 16MB');
+                return;
+            }
+
+            // Tampilkan preview gambar asli
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('originalImage').src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+
+            // Upload dan proses
+            uploadAndProcess(file);
+        }
+
+        function uploadAndProcess(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Tampilkan loading
+            loading.style.display = 'block';
+            resultsSection.style.display = 'none';
+            errorMessage.style.display = 'none';
+            uploadBox.style.display = 'none';
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                loading.style.display = 'none';
+                
+                if (data.success) {
+                    document.getElementById('resultImage').src = data.result;
+                    currentResultPath = data.result;
+                    resultsSection.style.display = 'block';
+                } else {
+                    showError(data.error || 'Terjadi kesalahan saat memproses gambar');
+                    uploadBox.style.display = 'block';
+                }
+            })
+            .catch(error => {
+                loading.style.display = 'none';
+                showError('Terjadi kesalahan: ' + error.message);
+                uploadBox.style.display = 'block';
+            });
+        }
+
+        function downloadResult() {
+            if (currentResultPath) {
+                const filename = currentResultPath.split('/').pop();
+                window.location.href = `/download/${filename}`;
+            }
+        }
+
+        function processAnother() {
+            resultsSection.style.display = 'none';
+            uploadBox.style.display = 'block';
+            fileInput.value = '';
+            currentResultPath = '';
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            setTimeout(() => {
+                errorMessage.style.display = 'none';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
+
+
